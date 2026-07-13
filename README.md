@@ -1,0 +1,144 @@
+<p align="center">
+  <img src="assets/logo.png" width="128" alt="claude-code-notifier logo">
+</p>
+
+# claude-code-notifier
+
+macOS notifications for [Claude Code](https://claude.com/claude-code) — get notified when Claude **finishes** or is **waiting for your input**, and **click the notification to jump back to the right project** in your editor (Zed by default; any editor CLI via `--editor`).
+
+Modern replacement for `terminal-notifier`-style hacks, which silently stopped working on recent macOS (the deprecated `NSUserNotification` API can no longer register with Notification Center). This app uses the current `UNUserNotificationCenter` API.
+
+## How it works
+
+```
+Claude Code hook (Stop / Notification event)
+  → claude-code-notifier --title ... --open <project path>   # posts notification, exits
+  → you click the banner
+  → macOS relaunches the app (no args)
+  → reads the project path + editor stored inside the notification
+  → runs `zed <path>` (or your --editor) → your project window comes to front
+```
+
+The project path travels *inside* the notification, so clicks work even hours later or after a reboot. No daemon, no background process.
+
+## Installation
+
+Prerequisites: macOS 13+, [`jq`](https://jqlang.org) (`brew install jq`), and your editor's CLI installed (Zed: run `zed: install cli` from the command palette).
+
+### Option A — Homebrew (recommended)
+
+```sh
+brew install simantaturja/tap/claude-code-notifier
+```
+
+The app lands at `$(brew --prefix)/opt/claude-code-notifier/ClaudeCodeNotifier.app`; a `claude-code-notifier` shim is added to your PATH.
+
+### Option B — from source
+
+Requires Xcode Command Line Tools (`xcode-select --install`).
+
+```sh
+git clone https://github.com/simantaturja/claude-code-notifier.git
+cd claude-code-notifier
+./build.sh    # produces ClaudeCodeNotifier.app in the repo directory
+```
+
+With this option, use the cloned repo's `ClaudeCodeNotifier.app` path wherever the steps below reference the Homebrew one — and don't move the directory afterwards (notification clicks relaunch the app from its registered path).
+
+### Step 1 — grant notification permission (once)
+
+```sh
+open "$(brew --prefix)/opt/claude-code-notifier/ClaudeCodeNotifier.app" --args --title "Setup"
+```
+
+This registers the app with Notification Center. Then: System Settings → Notifications → **Claude Code Notifier** → Allow Notifications. Style **Alerts** recommended (banners auto-dismiss; alerts stay until clicked). If no permission prompt appeared, the entry still shows up in the list — enable it manually.
+
+### Step 2 — add Claude Code hooks
+
+Merge into `~/.claude/settings.json` (create `hooks` key if missing). Replace `NOTIFIER` with the binary path — Homebrew Apple Silicon: `/opt/homebrew/opt/claude-code-notifier/ClaudeCodeNotifier.app/Contents/MacOS/claude-code-notifier`, Intel: `/usr/local/opt/...`.
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{ in=$(cat); d=$(jq -r '.cwd // \"\"' <<<\"$in\"); NOTIFIER --title \"Claude Code — done\" --message \"${d##*/}\" --open \"$d\"; } 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{ in=$(cat); d=$(jq -r '.cwd // \"\"' <<<\"$in\"); m=$(jq -r '.message // \"Awaiting input\"' <<<\"$in\"); NOTIFIER --title \"Claude Code — needs input\" --subtitle \"${d##*/}\" --message \"$m\" --open \"$d\"; } 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+New Claude Code sessions pick the hooks up automatically; running sessions need a restart or one visit to `/hooks`.
+
+### Step 3 — verify
+
+Ask Claude Code anything; when it finishes, a "Claude Code — done" banner appears. Click it — your editor focuses that project's window.
+
+## Using other editors
+
+The click action runs `<editor CLI> <project path>`. Zed is the default; switch with `--editor` in the hook commands:
+
+```
+NOTIFIER --title "Claude Code — done" --open "$d" --editor code
+```
+
+| Editor | Flag | Notes |
+|---|---|---|
+| Zed | *(default)* or `--editor zed` | `zed: install cli` from command palette |
+| VS Code | `--editor code` | `Shell Command: Install 'code' command in PATH` |
+| Cursor | `--editor cursor` | same as VS Code |
+| Sublime Text | `--editor subl` | |
+| JetBrains IDEs | `--editor idea` (or `pycharm`, `webstorm`, …) | requires the IDE's shell launcher |
+| Anything else | `--editor /absolute/path/to/cli` | must accept a directory as its argument |
+
+How resolution works: at post time the editor name is looked up on the hook shell's PATH (with `/opt/homebrew/bin` and `/usr/local/bin` fallbacks) and the resolved absolute path is stored **inside the notification** — so clicks work even though macOS launches the click handler with a minimal PATH.
+
+Notes:
+
+- **GUI editors only.** The click handler runs without a terminal, so `--editor vim` and other TTY editors won't work.
+- **Per-project editors:** hooks in a project's `.claude/settings.json` override your global ones — a VS Code project and a Zed project can each notify with their own `--editor`.
+- Editor choice is frozen into each notification at post time; changing the flag doesn't affect already-posted notifications.
+
+## CLI
+
+```
+claude-code-notifier --title <text> [--subtitle <text>] [--message <text>]
+                     [--open <path>] [--editor <cmd>] [--verbose]
+```
+
+`--open` stores the path in the notification; clicking opens it with `--editor` (a name on PATH or an absolute path, default `zed`, resolved with `/opt/homebrew/bin` and `/usr/local/bin` fallbacks). Exit codes: 0 success, 1 invalid arguments / post failure.
+
+## Testing
+
+```sh
+./test.sh                    # CLI contract + bundle checks (CI-safe)
+ZCN_TEST_POST=1 ./test.sh    # also posts a real notification (needs permission)
+```
+
+## Troubleshooting
+
+- **No notification, hook exits 0** — permission denied or never granted. Run the binary with `--verbose`: `authorizationStatus=1` means denied → enable in System Settings → Notifications.
+- **Notification never appears on a fresh machine** — the app must be registered with LaunchServices once; the `open ... --args --title "Setup"` step above does this.
+- **Click does nothing** — editor CLI not installed (Zed → `zed: install CLI`) or not in a standard location. Check `log show --last 5m --predicate 'eventMessage CONTAINS "claude-code-notifier"'`.
+
+## License
+
+MIT

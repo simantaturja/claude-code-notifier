@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- background: rounded square, Claude-adjacent terracotta -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#C96442"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#E08A63" opacity="0.35"/>
+  <!-- bell -->
+  <path fill="#FFFFFF" d="M512 250
+    c-18 0 -33 15 -33 34 v14
+    c-84 15 -139 84 -139 174 v112
+    c0 44 -26 78 -60 102 c-9 6 -13 17 -10 27 c3 10 13 17 24 17 h436
+    c11 0 21 -7 24 -17 c3 -10 -1 -21 -10 -27 c-34 -24 -60 -58 -60 -102 v-112
+    c0 -90 -55 -159 -139 -174 v-14 c0 -19 -15 -34 -33 -34 z"/>
+  <!-- clapper -->
+  <path fill="#FFFFFF" d="M456 764 a56 56 0 0 0 112 0 z"/>
+  <!-- badge: done check -->
+  <circle cx="716" cy="332" r="118" fill="#FFFFFF"/>
+  <path d="M660 334 l40 40 l76 -84" fill="none" stroke="#C96442" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
