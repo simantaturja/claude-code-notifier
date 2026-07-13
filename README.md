@@ -45,6 +45,8 @@ cd claude-code-notifier
 
 With this option, use the cloned repo's `ClaudeCodeNotifier.app` path wherever the steps below reference the Homebrew one — and don't move the directory afterwards (notification clicks relaunch the app from its registered path).
 
+> **Signing:** the app is built on your machine and ad-hoc signed (`codesign --sign -`), not notarized — it's not distributed as a prebuilt download, so Gatekeeper doesn't quarantine it and no Apple Developer ID is needed. If you copy the `.app` to another Mac instead of building it there, macOS will block it; build from source on each machine.
+
 ### Step 1 — grant notification permission (once)
 
 ```sh

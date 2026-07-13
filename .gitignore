@@ -1,1 +1,3 @@
 ClaudeCodeNotifier.app/
+build/
+.DS_Store
