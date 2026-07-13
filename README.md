@@ -96,6 +96,8 @@ Ask Claude Code anything; when it finishes, a "Claude Code — done" banner appe
 
 ## Using other editors
 
+> **Tested editors:** built and primarily tested with **Zed**. **IntelliJ IDEA** works. **VS Code** and **Cursor** should work but aren't tested yet — reports welcome.
+
 The click action runs `<editor CLI> <project path>`. Zed is the default; switch by adding `--editor <cmd>` right after `--open "$d"` in **each** hook command from Step 2. For VS Code (`--editor code`):
 
 ```jsonc
@@ -124,6 +126,33 @@ Notes:
 - **GUI editors only.** The click handler runs without a terminal, so `--editor vim` and other TTY editors won't work.
 - **Per-project editors:** hooks in a project's `.claude/settings.json` override your global ones — a VS Code project and a Zed project can each notify with their own `--editor`.
 - Editor choice is frozen into each notification at post time; changing the flag doesn't affect already-posted notifications.
+
+### Auto-detect the editor per session
+
+Rather than hardcoding one editor, pick it at post time from the app whose terminal Claude is running in — macOS sets `$__CFBundleIdentifier` to that app's bundle id, and the hook inherits it. One global hook then opens whichever editor you launched Claude from.
+
+Find your editor's bundle id — run this in its integrated terminal:
+
+```sh
+echo "$__CFBundleIdentifier"
+```
+
+Verified values:
+
+| Editor | `$__CFBundleIdentifier` | CLI |
+|---|---|---|
+| Zed | `dev.zed.Zed` | `zed` |
+| VS Code | `com.microsoft.VSCode` | `code` |
+| Cursor | `com.todesktop.*` | `cursor` |
+| IntelliJ IDEA | `com.jetbrains.intellij` | `idea` |
+
+Map bundle id → CLI in a `case` and pass `--editor "$ed"`. Example (IntelliJ → `idea`, everything else → Zed) — apply the same `case` to **both** hooks:
+
+```jsonc
+"command": "{ in=$(cat); d=$(jq -r '.cwd // \"\"' <<<\"$in\"); case \"$__CFBundleIdentifier\" in com.jetbrains.intellij) ed=idea;; *) ed=zed;; esac; NOTIFIER --title \"Claude Code — done\" --message \"${d##*/}\" --open \"$d\" --editor \"$ed\"; } 2>/dev/null || true"
+```
+
+Add editors as `<bundle-id>) ed=<cli>;;` cases; `*)` is the fallback. `$TERM_PROGRAM` (`vscode`/`zed`) is a coarser alternative but can't distinguish Cursor from VS Code and isn't set by JetBrains — bundle id is more reliable.
 
 ## CLI
 
