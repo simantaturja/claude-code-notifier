@@ -96,11 +96,17 @@ Ask Claude Code anything; when it finishes, a "Claude Code — done" banner appe
 
 ## Using other editors
 
-The click action runs `<editor CLI> <project path>`. Zed is the default; switch with `--editor` in the hook commands:
+The click action runs `<editor CLI> <project path>`. Zed is the default; switch by adding `--editor <cmd>` right after `--open "$d"` in **each** hook command from Step 2. For VS Code (`--editor code`):
 
+```jsonc
+// Stop hook
+"command": "{ in=$(cat); d=$(jq -r '.cwd // \"\"' <<<\"$in\"); NOTIFIER --title \"Claude Code — done\" --message \"${d##*/}\" --open \"$d\" --editor code; } 2>/dev/null || true"
+
+// Notification hook
+"command": "{ in=$(cat); d=$(jq -r '.cwd // \"\"' <<<\"$in\"); m=$(jq -r '.message // \"Awaiting input\"' <<<\"$in\"); NOTIFIER --title \"Claude Code — needs input\" --subtitle \"${d##*/}\" --message \"$m\" --open \"$d\" --editor code; } 2>/dev/null || true"
 ```
-NOTIFIER --title "Claude Code — done" --open "$d" --editor code
-```
+
+Swap `code` for any CLI in the table below. Both hooks must carry the flag, or clicks from that hook fall back to Zed.
 
 | Editor | Flag | Notes |
 |---|---|---|
