@@ -170,6 +170,10 @@ claude-code-notifier --title <text> [--subtitle <text>] [--message <text>]
 ZCN_TEST_POST=1 ./test.sh    # also posts a real notification (needs permission)
 ```
 
+## Known limitations
+
+- **Click focuses the project window, not a specific terminal.** Clicking a notification runs `<editor> <project path>`, which brings that project's window to the front. If you have multiple terminals open in the same project, the editor focuses whichever one was last active — not necessarily the one that Claude ran in. This is a hard limit: editor CLIs (`zed`, `code`, `idea`) and URL schemes address files/folders only, never an individual terminal tab, and the Claude Code hook provides just the project path — no terminal identifier to target. Applies to every supported editor.
+
 ## Troubleshooting
 
 - **No notification, hook exits 0** — permission denied or never granted. Run the binary with `--verbose`: `authorizationStatus=1` means denied → enable in System Settings → Notifications.
